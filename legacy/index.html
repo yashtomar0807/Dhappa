@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AegisProctor AI - Next-Gen AI Exam Security & Code Integrity Suite</title>
+  
+  <!-- Meta Tags for SEO and OpenGraph -->
+  <meta name="description" content="AegisProctor AI is an advanced, privacy-first, client-side AI proctoring and technical interview assessment suite powered by MediaPipe and TensorFlow.js.">
+  <meta name="theme-color" content="#060813">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- TensorFlow.js and COCO-SSD -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+  
+  <!-- Local Styles -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Status Toast Notifications Container -->
+  <div id="toast-container"></div>
+
+  <!-- ============================== -->
+  <!-- ROLE SELECTION LANDING SCREEN  -->
+  <!-- ============================== -->
+  <div id="role-select-screen" class="role-select-screen">
+    <div class="role-select-bg-orbs">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <div class="role-select-content">
+      <div class="role-header">
+        <div class="role-logo-icon"><i class="fa-solid fa-shield-halved"></i></div>
+        <h1>AEGISPROCTOR AI</h1>
+        <p>Next-Gen AI Exam Security & Code Integrity Suite</p>
+      </div>
+
+      <div class="role-cards">
+        <!-- Admin Card -->
+        <div class="role-card" id="role-card-admin">
+          <div class="role-card-icon admin-icon">
+            <i class="fa-solid fa-user-shield"></i>
+          </div>
+          <h2>Start as Admin</h2>
+          <p>Launch the proctor dashboard. Monitor candidates in real-time, review incidents, configure AI sensitivity, and generate audit reports.</p>
+          <ul class="role-features">
+            <li><i class="fa-solid fa-check"></i> Real-time candidate monitoring</li>
+            <li><i class="fa-solid fa-check"></i> Suspicion index & incident log</li>
+            <li><i class="fa-solid fa-check"></i> AI rule configuration</li>
+            <li><i class="fa-solid fa-check"></i> Session integrity reports</li>
+          </ul>
+          <button id="btn-start-admin" class="btn btn-primary role-btn">
+            <i class="fa-solid fa-lock-open"></i> Enter Admin Dashboard
+          </button>
+        </div>
+
+        <!-- Candidate Card -->
+        <div class="role-card" id="role-card-candidate">
+          <div class="role-card-icon candidate-icon">
+            <i class="fa-solid fa-user-graduate"></i>
+          </div>
+          <h2>Join as Candidate</h2>
+          <p>Enter the secure assessment environment. Your session will be monitored by AegisProctor AI for integrity verification.</p>
+          
+          <div class="candidate-join-form">
+            <div class="input-group">
+              <label for="candidate-name-input">Full Name</label>
+              <input type="text" id="candidate-name-input" placeholder="Enter your full name" autocomplete="off">
+            </div>
+            <div class="input-group">
+              <label for="candidate-email-input">Email</label>
+              <input type="email" id="candidate-email-input" placeholder="your.email@example.com" autocomplete="off">
+            </div>
+          </div>
+
+          <button id="btn-start-candidate" class="btn btn-accent role-btn">
+            <i class="fa-solid fa-right-to-bracket"></i> Join Assessment
+          </button>
+        </div>
+      </div>
+
+      <p class="role-footer-text"><i class="fa-solid fa-lock"></i> All sessions are end-to-end encrypted and processed locally in-browser.</p>
+    </div>
+  </div>
+
+  <!-- ============================== -->
+  <!--      ADMIN VIEW (PROCTOR)      -->
+  <!-- ============================== -->
+  <div id="admin-view" class="hidden">
+
+    <!-- Main Application Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-icon"><i class="fa-solid fa-shield-halved animate-glow"></i></div>
+        <div class="logo-text">
+          <h1>AEGISPROCTOR AI</h1>
+          <span>ADMIN PROCTOR DASHBOARD</span>
+        </div>
+      </div>
+
+      <!-- Active Candidate & Session Metadata Bar -->
+      <div class="session-info-badge">
+        <div class="session-info-item">
+          <i class="fa-solid fa-user-check"></i>
+          <span>Candidate: <strong id="candidate-name" style="color: #fff;">Waiting...</strong></span>
+        </div>
+        <div class="session-divider"></div>
+        <div class="session-info-item">
+          <i class="fa-solid fa-id-card"></i>
+          <span class="font-mono" style="color: #a5b4fc;" id="admin-session-id">#AEGIS-——</span>
+        </div>
+        <div class="session-divider"></div>
+        <div class="session-info-item">
+          <i class="fa-solid fa-clock"></i>
+          <span class="font-mono" id="session-timer">00:00:00</span>
+        </div>
+        <div class="session-divider"></div>
+        <div class="session-info-item">
+          <span class="admin-live-dot" id="admin-conn-status"><span class="live-dot-pulse"></span> Waiting for Candidate</span>
+        </div>
+      </div>
+
+      <!-- Header Control Toolbar -->
+      <div class="header-controls">
+        <div id="proctor-status" class="status-badge status-idle">
+          <span class="status-dot"></span>
+          <span class="status-label">System Idle</span>
+        </div>
+        
+        <button id="btn-export-report" class="btn btn-outline-primary" title="Generate Session Audit Report">
+          <i class="fa-solid fa-file-invoice"></i> Audit Report
+        </button>
+
+        <button id="btn-fullscreen" class="btn btn-secondary">
+          <i class="fa-solid fa-expand"></i> Fullscreen
+        </button>
+        
+        <button id="btn-start" class="btn btn-primary">
+          <i class="fa-solid fa-play"></i> Start Session
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dashboard Layout Grid -->
+    <main class="dashboard-grid">
+      <!-- Left Section: Candidate Video Feed & Code Sandbox -->
+      <section class="candidate-panel">
+        
+        <!-- Live Candidate Feed Card -->
+        <div class="video-card glass-panel">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-video" style="color: var(--primary);"></i> Candidate Camera Stream</h3>
+            <div class="video-tools">
+              <select id="camera-select" class="camera-select" title="Select Video Device">
+                <option value="">Default Camera</option>
+              </select>
+              <button id="btn-capture-snapshot" class="btn btn-icon" title="Capture Camera Snapshot"><i class="fa-solid fa-camera"></i></button>
+              <span class="fps-counter" id="detector-fps">0 FPS</span>
+            </div>
+          </div>
+
+          <div class="video-container">
+            <video id="webcam" autoplay playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <div class="video-tactical-overlay"></div>
+            
+            <div id="video-placeholder" class="video-placeholder">
+              <div class="placeholder-icon">
+                <i class="fa-solid fa-user-shield"></i>
+              </div>
+              <p>Click "Start Session" to initiate biometric calibration &amp; camera stream</p>
+            </div>
+
+            <!-- Realtime Floating Alert Banner on Video Feed -->
+            <div id="realtime-warning" class="hidden">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span id="warning-text">INTEGRITY ALERT</span>
+            </div>
+          </div>
+
+          <!-- Visual indicators footer below webcam -->
+          <div class="video-footer">
+            <div class="indicator-group">
+              <span class="indicator-title">Audio Spectrum (FFT)</span>
+              <div class="audio-spectrum-container" id="audio-spectrum-bars">
+                <div class="spectrum-bar"></div>
+                <div class="spectrum-bar"></div>
+                <div class="spectrum-bar"></div>
+                <div class="spectrum-bar"></div>
+                <div class="spectrum-bar"></div>
+                <div class="spectrum-bar"></div>
+                <div class="spectrum-bar"></div>
+                <div class="spectrum-bar"></div>
+              </div>
+            </div>
+            
+            <div class="indicator-group font-mono">
+              <span class="indicator-title">Gaze Vector (Yaw / Pitch)</span>
+              <span id="gaze-coordinates">X: 0.00, Y: 0.00</span>
+            </div>
+
+            <div class="indicator-group">
+              <span class="indicator-title">Resolution</span>
+              <span class="font-mono" style="font-size: 0.8rem; color: var(--text-secondary);">640x480 @ 30fps</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mock Technical Assessment Sandbox -->
+        <div class="interview-card glass-panel">
+          <div class="card-header flex-between">
+            <div class="flex-row">
+              <i class="fa-solid fa-code" style="color: var(--accent-cyan);"></i>
+              <h3>Coding Integrity Assessment</h3>
+            </div>
+            <div class="question-nav">
+              <button id="btn-prev-q" class="btn btn-icon" disabled><i class="fa-solid fa-chevron-left"></i></button>
+              <span id="question-index">Question 1 of 3</span>
+              <button id="btn-next-q" class="btn btn-icon"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+          </div>
+
+          <div class="interview-content">
+            <!-- Problem Prompt Section -->
+            <div class="question-box">
+              <div class="prompt-tabs">
+                <span class="prompt-tab active" id="tab-desc"><i class="fa-solid fa-file-code"></i> Problem Statement</span>
+                <span class="prompt-tab" id="tab-constraints"><i class="fa-solid fa-sliders"></i> Constraints &amp; Examples</span>
+              </div>
+              <h4 id="question-title">Loading Question...</h4>
+              <div id="question-desc" class="question-desc">Select a question to display problem specifications.</div>
+            </div>
+
+            <!-- Code Editor Sandbox -->
+            <div class="code-editor-container">
+              <div class="editor-header">
+                <div class="lang-selector-group">
+                  <button class="lang-tab active" data-lang="javascript">JavaScript</button>
+                  <button class="lang-tab" data-lang="python">Python</button>
+                  <button class="lang-tab" data-lang="cpp">C++</button>
+                  <button class="lang-tab" data-lang="java">Java</button>
+                </div>
+                <div class="editor-telemetry">
+                  <span><i class="fa-solid fa-paste"></i> Pastes: <strong id="telemetry-pastes" style="color: #fff;">0</strong></span>
+                  <span><i class="fa-solid fa-keyboard"></i> Keystrokes: <strong id="telemetry-keys" style="color: #fff;">0</strong></span>
+                </div>
+              </div>
+
+              <div class="editor-body">
+                <div class="line-numbers" id="editor-line-numbers">
+                  <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div>
+                </div>
+                <textarea id="code-editor" spellcheck="false" placeholder="// Write your solution here..."></textarea>
+              </div>
+
+              <!-- Test Cases Runner Output Panel -->
+              <div class="test-cases-panel hidden" id="test-cases-output">
+                <div class="flex-between" style="font-weight: 600; color: var(--text-secondary); margin-bottom: 4px;">
+                  <span><i class="fa-solid fa-vial"></i> Automated Test Execution Results</span>
+                  <span id="test-pass-count" style="color: #6ee7b7;">3 / 3 Passed</span>
+                </div>
+                <div id="test-cases-list"></div>
+              </div>
+
+              <div class="editor-footer">
+                <button id="btn-run-code" class="btn btn-secondary">
+                  <i class="fa-solid fa-play"></i> Run Test Cases
+                </button>
+                <button id="btn-submit-code" class="btn btn-success">
+                  <i class="fa-solid fa-cloud-arrow-up"></i> Submit Final Solution
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Section: Proctor Console & Control Center -->
+      <section class="proctor-panel">
+        <!-- Suspicion Index Gauge Card -->
+        <div class="suspicion-card glass-panel">
+          <h3>Proctor Integrity Suspicion Gauge</h3>
+          
+          <div class="gauge-wrapper">
+            <div class="radial-gauge" id="suspicion-gauge">
+              <svg viewBox="0 0 100 100">
+                <circle class="gauge-bg" cx="50" cy="50" r="45"></circle>
+                <circle class="gauge-fill" id="gauge-fill-ring" cx="50" cy="50" r="45"></circle>
+              </svg>
+              <div class="gauge-text">
+                <span id="suspicion-val">0%</span>
+                <span class="gauge-label" id="suspicion-label">SECURE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 Core Integrity Metrics Grid -->
+          <div class="metrics-grid">
+            <div class="metric-card" id="metric-gaze">
+              <div class="metric-icon"><i class="fa-solid fa-eye"></i></div>
+              <div class="metric-details">
+                <span class="metric-name">Gaze Deviation</span>
+                <span class="metric-value" id="val-gaze">0%</span>
+              </div>
+            </div>
+
+            <div class="metric-card" id="metric-objects">
+              <div class="metric-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
+              <div class="metric-details">
+                <span class="metric-name">Object &amp; Device AI</span>
+                <span class="metric-value" id="val-objects">Clear</span>
+              </div>
+            </div>
+
+            <div class="metric-card" id="metric-audio">
+              <div class="metric-icon"><i class="fa-solid fa-microphone"></i></div>
+              <div class="metric-details">
+                <span class="metric-name">Acoustic Level</span>
+                <span class="metric-value" id="val-audio">0%</span>
+              </div>
+            </div>
+
+            <div class="metric-card" id="metric-focus">
+              <div class="metric-icon"><i class="fa-solid fa-window-restore"></i></div>
+              <div class="metric-details">
+                <span class="metric-name">Window Lockdown</span>
+                <span class="metric-value" id="val-focus">Focused</span>
+              </div>
+            </div>
+
+            <div class="metric-card" id="metric-clipboard">
+              <div class="metric-icon"><i class="fa-solid fa-clipboard-check"></i></div>
+              <div class="metric-details">
+                <span class="metric-name">Clipboard Guard</span>
+                <span class="metric-value" id="val-clipboard">Clean</span>
+              </div>
+            </div>
+
+            <div class="metric-card" id="metric-biometric">
+              <div class="metric-icon"><i class="fa-solid fa-id-badge"></i></div>
+              <div class="metric-details">
+                <span class="metric-name">Face Baseline</span>
+                <span class="metric-value" id="val-biometric">99.4% Match</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Realtime Incident Audit Log Card -->
+        <div class="log-card glass-panel">
+          <div class="card-header flex-between">
+            <h3><i class="fa-solid fa-list-check" style="color: var(--primary);"></i> <span id="log-header-title">Proctor Audit Trail</span></h3>
+            <div class="flex-row">
+              <button id="btn-toggle-log" class="btn btn-link" style="margin-right: 8px; font-weight: 600; color: var(--primary);"><i class="fa-solid fa-terminal"></i> Show Diagnostics</button>
+              <button id="btn-clear-logs" class="btn btn-link">Clear</button>
+            </div>
+          </div>
+
+          <!-- Log Search and Filter Toolbar -->
+          <div class="log-toolbar">
+            <div class="filter-pills">
+              <span class="filter-pill active" data-filter="all">All</span>
+              <span class="filter-pill" data-filter="high">High</span>
+              <span class="filter-pill" data-filter="medium">Medium</span>
+              <span class="filter-pill" data-filter="low">Low</span>
+            </div>
+            <input type="text" id="log-search" class="log-search-input" placeholder="Search events...">
+          </div>
+
+          <div class="audit-log-container" id="audit-log">
+            <div class="log-empty-state">
+              <i class="fa-solid fa-shield-halved fa-2x"></i>
+              <p>No integrity incidents recorded yet.</p>
+            </div>
+          </div>
+
+          <div class="audit-log-container hidden font-mono" id="diagnostic-log" style="padding: 15px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; background: rgba(0, 0, 0, 0.35); color: #34d399; text-align: left; white-space: pre-wrap; line-height: 1.4;">
+          </div>
+        </div>
+
+        <!-- Demo Incident Simulator Quick Controls (For Evaluation & Demo) -->
+        <div class="simulator-card glass-panel">
+          <h4><i class="fa-solid fa-flask" style="color: var(--accent-violet);"></i> Demo Incident Simulator</h4>
+          <div class="simulator-buttons">
+            <button class="sim-btn" data-sim="gaze"><i class="fa-solid fa-eye-slash"></i> Look Away</button>
+            <button class="sim-btn" data-sim="phone"><i class="fa-solid fa-mobile-screen"></i> Phone Found</button>
+            <button class="sim-btn" data-sim="voice"><i class="fa-solid fa-volume-high"></i> Voice Spike</button>
+            <button class="sim-btn" data-sim="tab"><i class="fa-solid fa-right-from-bracket"></i> Tab Switch</button>
+            <button class="sim-btn" data-sim="multiface"><i class="fa-solid fa-users"></i> Multi-Person</button>
+          </div>
+        </div>
+
+        <!-- Proctor Rules & AI Sensitivity Panel -->
+        <div class="settings-card glass-panel">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> AI Proctor Rules &amp; Sensitivity</h3>
+          </div>
+          <div class="settings-body">
+            <div class="setting-item">
+              <div class="setting-info">
+                <span class="setting-label">Gaze Deviation Check</span>
+                <span class="setting-desc">Flags eye look-away angles</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="rule-gaze" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-slider-sub">
+              <div class="flex-between">
+                <span>Sensitivity Angle</span>
+                <span id="label-sens-gaze">High (35°)</span>
+              </div>
+              <input type="range" id="slider-sens-gaze" min="15" max="60" value="35">
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <span class="setting-label">Object Detection (TF.js AI)</span>
+                <span class="setting-desc">Flags cell phones, books, extra people</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="rule-objects" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <span class="setting-label">Acoustic Noise Monitor</span>
+                <span class="setting-desc">Flags sustained background talking</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="rule-audio" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <span class="setting-label">Window Lockdown Guard</span>
+                <span class="setting-desc">Flags tab switches and non-fullscreen</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="rule-focus" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+  </div><!-- end #admin-view -->
+
+  <!-- ============================== -->
+  <!--    CANDIDATE VIEW (EXAMINEE)   -->
+  <!-- ============================== -->
+  <div id="candidate-view" class="hidden">
+
+    <!-- Candidate Header — minimal, no admin controls -->
+    <header class="app-header candidate-header">
+      <div class="logo-area">
+        <div class="logo-icon"><i class="fa-solid fa-shield-halved animate-glow"></i></div>
+        <div class="logo-text">
+          <h1>AEGISPROCTOR AI</h1>
+          <span>SECURE ASSESSMENT SESSION</span>
+        </div>
+      </div>
+
+      <div class="session-info-badge">
+        <div class="session-info-item">
+          <i class="fa-solid fa-user-check"></i>
+          <span>Candidate: <strong id="cand-view-name" style="color: #fff;">—</strong></span>
+        </div>
+        <div class="session-divider"></div>
+        <div class="session-info-item">
+          <i class="fa-solid fa-clock"></i>
+          <span class="font-mono" id="cand-session-timer">00:00:00</span>
+        </div>
+        <div class="session-divider"></div>
+        <div class="session-info-item">
+          <div id="cand-proctor-status" class="status-badge status-idle">
+            <span class="status-dot"></span>
+            <span class="status-label">Idle</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="btn-cand-start" class="btn btn-primary">
+          <i class="fa-solid fa-play"></i> Begin Assessment
+        </button>
+      </div>
+    </header>
+
+    <!-- Candidate Main Area: Code + small webcam -->
+    <main class="candidate-main-grid">
+      <!-- Left: Coding area -->
+      <section class="candidate-code-panel">
+        <div class="interview-card glass-panel" style="height: 100%;">
+          <div class="card-header flex-between">
+            <div class="flex-row">
+              <i class="fa-solid fa-code" style="color: var(--accent-cyan);"></i>
+              <h3>Coding Assessment</h3>
+            </div>
+            <div class="question-nav">
+              <button id="cand-btn-prev-q" class="btn btn-icon" disabled><i class="fa-solid fa-chevron-left"></i></button>
+              <span id="cand-question-index">Question 1 of 3</span>
+              <button id="cand-btn-next-q" class="btn btn-icon"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+          </div>
+          <div class="interview-content" style="flex: 1;">
+            <div class="question-box">
+              <h4 id="cand-question-title">Loading Question...</h4>
+              <div id="cand-question-desc" class="question-desc">Click "Begin Assessment" to start.</div>
+            </div>
+
+            <div class="code-editor-container" style="flex: 1;">
+              <div class="editor-header">
+                <div class="lang-selector-group">
+                  <button class="cand-lang-tab active" data-lang="javascript">JavaScript</button>
+                  <button class="cand-lang-tab" data-lang="python">Python</button>
+                  <button class="cand-lang-tab" data-lang="cpp">C++</button>
+                  <button class="cand-lang-tab" data-lang="java">Java</button>
+                </div>
+              </div>
+              <div class="editor-body" style="flex: 1;">
+                <div class="line-numbers" id="cand-editor-line-numbers">
+                  <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div>
+                </div>
+                <textarea id="cand-code-editor" spellcheck="false" placeholder="// Write your solution here..."></textarea>
+              </div>
+
+              <div class="test-cases-panel hidden" id="cand-test-cases-output">
+                <div class="flex-between" style="font-weight: 600; color: var(--text-secondary); margin-bottom: 4px;">
+                  <span><i class="fa-solid fa-vial"></i> Test Results</span>
+                  <span id="cand-test-pass-count" style="color: #6ee7b7;"></span>
+                </div>
+                <div id="cand-test-cases-list"></div>
+              </div>
+
+              <div class="editor-footer">
+                <button id="cand-btn-run-code" class="btn btn-secondary">
+                  <i class="fa-solid fa-play"></i> Run Tests
+                </button>
+                <button id="cand-btn-submit-code" class="btn btn-success">
+                  <i class="fa-solid fa-cloud-arrow-up"></i> Submit Solution
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Small webcam + proctoring info -->
+      <section class="candidate-side-panel">
+        <div class="cand-webcam-card glass-panel">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-video" style="color: var(--primary);"></i> Proctoring Active</h3>
+          </div>
+          <div class="cand-video-container">
+            <video id="cand-webcam" autoplay playsinline muted></video>
+            <canvas id="cand-overlay"></canvas>
+            <div id="cand-video-placeholder" class="video-placeholder">
+              <div class="placeholder-icon" style="font-size: 1.5rem;">
+                <i class="fa-solid fa-user-shield"></i>
+              </div>
+              <p style="font-size: 0.75rem;">Camera activates on start</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="cand-info-card glass-panel">
+          <h4><i class="fa-solid fa-circle-info" style="color: var(--primary);"></i> Session Rules</h4>
+          <ul class="cand-rules-list">
+            <li><i class="fa-solid fa-ban" style="color: var(--color-critical);"></i> Do NOT switch tabs or windows</li>
+            <li><i class="fa-solid fa-ban" style="color: var(--color-critical);"></i> Do NOT open developer tools</li>
+            <li><i class="fa-solid fa-ban" style="color: var(--color-critical);"></i> Do NOT exit fullscreen mode</li>
+            <li><i class="fa-solid fa-eye" style="color: var(--color-warning);"></i> Gaze tracking is active</li>
+            <li><i class="fa-solid fa-microphone" style="color: var(--color-warning);"></i> Audio monitoring is active</li>
+            <li><i class="fa-solid fa-camera" style="color: var(--color-warning);"></i> Face detection is active</li>
+          </ul>
+        </div>
+
+        <div class="cand-waveform-card glass-panel">
+          <span class="indicator-title">Audio Monitor</span>
+          <canvas id="cand-waveform-canvas" width="300" height="60"></canvas>
+        </div>
+      </section>
+    </main>
+
+  </div><!-- end #candidate-view -->
+
+
+  <!-- Pre-Session Environment Check Modal -->
+  <div id="preflight-modal" class="modal-overlay hidden">
+    <div class="preflight-modal-content glass-panel">
+      <div class="preflight-header">
+        <div class="preflight-shield-icon">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <h2>Pre-Session Environment Check</h2>
+        <p class="preflight-subtitle">AegisProctor must verify your environment is secure before starting. Please close all other tabs and applications.</p>
+      </div>
+
+      <div class="preflight-checklist" id="preflight-checklist">
+        <div class="preflight-item" id="check-browser">
+          <div class="preflight-item-status"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+          <div class="preflight-item-info">
+            <span class="preflight-item-label">Browser Compatibility</span>
+            <span class="preflight-item-desc">WebRTC, MediaDevices & Fullscreen API support</span>
+          </div>
+        </div>
+
+        <div class="preflight-item" id="check-camera">
+          <div class="preflight-item-status"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+          <div class="preflight-item-info">
+            <span class="preflight-item-label">Camera Access</span>
+            <span class="preflight-item-desc">Verifying webcam permissions and video stream</span>
+          </div>
+        </div>
+
+        <div class="preflight-item" id="check-mic">
+          <div class="preflight-item-status"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+          <div class="preflight-item-info">
+            <span class="preflight-item-label">Microphone Access</span>
+            <span class="preflight-item-desc">Verifying microphone permissions and audio stream</span>
+          </div>
+        </div>
+
+        <div class="preflight-item" id="check-tabs">
+          <div class="preflight-item-status"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+          <div class="preflight-item-info">
+            <span class="preflight-item-label">No Duplicate Tabs</span>
+            <span class="preflight-item-desc">Ensuring this app is not open in another tab</span>
+          </div>
+        </div>
+
+        <div class="preflight-item" id="check-devtools">
+          <div class="preflight-item-status"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+          <div class="preflight-item-info">
+            <span class="preflight-item-label">Developer Tools Closed</span>
+            <span class="preflight-item-desc">DevTools must be closed during the session</span>
+          </div>
+        </div>
+
+        <div class="preflight-item" id="check-screenshare">
+          <div class="preflight-item-status"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+          <div class="preflight-item-info">
+            <span class="preflight-item-label">Screen Share Verification</span>
+            <span class="preflight-item-desc">Share your entire screen to verify no other apps are open</span>
+          </div>
+        </div>
+
+        <div class="preflight-item" id="check-fullscreen">
+          <div class="preflight-item-status"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+          <div class="preflight-item-info">
+            <span class="preflight-item-label">Fullscreen Readiness</span>
+            <span class="preflight-item-desc">Browser supports locked fullscreen mode</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="preflight-status-bar" id="preflight-status-bar">
+        <i class="fa-solid fa-circle-notch fa-spin" id="preflight-status-icon"></i>
+        <span id="preflight-status-text">Running environment checks...</span>
+      </div>
+
+      <div class="preflight-actions">
+        <button id="btn-preflight-retry" class="btn btn-secondary hidden">
+          <i class="fa-solid fa-arrow-rotate-right"></i> Retry Failed Checks
+        </button>
+        <button id="btn-preflight-proceed" class="btn btn-primary" disabled>
+          <i class="fa-solid fa-lock"></i> Proceed to Calibration
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab Switch Lockdown Overlay — blocks candidate from continuing after a tab switch -->
+  <div id="tab-lockdown-overlay" class="modal-overlay hidden">
+    <div class="lockdown-modal glass-panel text-center">
+      <div class="lockdown-icon">
+        <i class="fa-solid fa-ban"></i>
+      </div>
+      <h2>Tab Switch Violation Detected</h2>
+      <p class="lockdown-message">You are <strong>not permitted</strong> to switch tabs or leave this window during an active proctoring session. This violation has been logged and reported.</p>
+      
+      <div class="lockdown-strikes">
+        <span class="lockdown-strike-label">Violation</span>
+        <div class="lockdown-strike-dots">
+          <span class="strike-dot" id="strike-dot-1"></span>
+          <span class="strike-dot" id="strike-dot-2"></span>
+          <span class="strike-dot" id="strike-dot-3"></span>
+        </div>
+        <span class="lockdown-strike-count" id="lockdown-strike-text">1 of 3</span>
+      </div>
+
+      <p class="lockdown-warn-text"><i class="fa-solid fa-triangle-exclamation"></i> Your session will be <strong>automatically suspended</strong> after 3 tab switch violations.</p>
+
+      <button id="btn-lockdown-acknowledge" class="btn btn-primary" style="margin-top: 10px; width: 100%;">
+        <i class="fa-solid fa-arrow-rotate-left"></i> Acknowledge &amp; Return to Session
+      </button>
+    </div>
+  </div>
+
+  <!-- Calibration Modal Overlay -->
+  <div id="calibration-modal" class="modal-overlay hidden">
+    <div class="modal-content glass-panel text-center">
+      <div class="calibration-icon"><i class="fa-solid fa-rotate animate-spin"></i></div>
+      <h2>Biometric AI Calibration</h2>
+      <p>Please sit straight, look directly at the center of the screen, and remain quiet so AegisProctor can compute your head-pose baseline, eye-mesh offset, and ambient acoustics.</p>
+      
+      <div class="calibration-progress-bar">
+        <div id="calibration-progress" style="width: 0%;"></div>
+      </div>
+      <div id="calibration-status">Initializing neural network models...</div>
+    </div>
+  </div>
+
+  <!-- Candidate Session Audit Report Modal -->
+  <div id="report-modal" class="modal-overlay hidden">
+    <div class="report-modal-content glass-panel">
+      <div class="report-header flex-between">
+        <div>
+          <span class="report-title-badge"><i class="fa-solid fa-shield"></i> Official Verification Document</span>
+          <h2 style="font-size: 1.4rem; font-weight: 800; margin-top: 4px;">Candidate Session Integrity Report</h2>
+        </div>
+        <button id="btn-close-report" class="btn btn-icon"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="report-grid">
+        <div class="report-box">
+          <h4><i class="fa-solid fa-user"></i> Assessment Details</h4>
+          <div class="report-metric-row">
+            <span style="color: var(--text-muted);">Candidate Name:</span>
+            <strong style="color: #fff;">Alex Rivera</strong>
+          </div>
+          <div class="report-metric-row">
+            <span style="color: var(--text-muted);">Candidate ID:</span>
+            <strong style="color: #a5b4fc;" class="font-mono">#AEGIS-88492</strong>
+          </div>
+          <div class="report-metric-row">
+            <span style="color: var(--text-muted);">Exam Title:</span>
+            <strong style="color: #fff;">Senior Full-Stack Assessment</strong>
+          </div>
+          <div class="report-metric-row">
+            <span style="color: var(--text-muted);">Session Duration:</span>
+            <strong id="report-duration" style="color: #fff;" class="font-mono">00:05:42</strong>
+          </div>
+          <div class="report-metric-row">
+            <span style="color: var(--text-muted);">Total Incidents Flagged:</span>
+            <strong id="report-incidents-count" style="color: var(--color-warning);">0</strong>
+          </div>
+        </div>
+
+        <div class="report-score-banner" id="report-score-box">
+          <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 700; margin-bottom: 6px;">Overall Integrity Rating</div>
+          <div class="report-score-number" id="report-integrity-score">100%</div>
+          <div id="report-verdict" style="font-size: 0.85rem; font-weight: 700; color: var(--color-secure); margin-top: 6px;">VERIFIED CLEAN</div>
+        </div>
+      </div>
+
+      <div class="report-box">
+        <h4><i class="fa-solid fa-clock-rotate-left"></i> Security Audit Incident Summary</h4>
+        <div id="report-incidents-list" style="max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-size: 0.82rem;">
+          <p style="color: var(--text-muted); text-align: center; padding: 10px;">No suspicious activity recorded during this session.</p>
+        </div>
+      </div>
+
+      <div class="flex-between" style="border-top: 1px solid var(--border-glass); padding-top: 16px;">
+        <span style="font-size: 0.75rem; color: var(--text-muted);"><i class="fa-solid fa-lock"></i> Digitally Signed by AegisProctor Neural Engine</span>
+        <button id="btn-print-report" class="btn btn-primary"><i class="fa-solid fa-print"></i> Print / Save Report</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load main script module -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>

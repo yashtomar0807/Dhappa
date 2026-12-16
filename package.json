@@ -1,0 +1,33 @@
+{
+  "name": "aegisproctor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "test": "node --test server/test/*.test.js tests/*.test.js",
+    "test:e2e": "playwright test",
+    "format": "prettier --write client server shared tests *.md *.js *.json",
+    "format:check": "prettier --check client server shared tests *.md *.js *.json",
+    "check": "npm run lint && npm test && npm run build",
+    "lint": "eslint client/src server shared tests playwright.config.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.56.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.3"
+  }
+}

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Dhappa Proctoring Suite - Object Detector (COCO-SSD)
+   AegisProctor AI - Object & Device Detector (COCO-SSD)
    ========================================================================== */
 
 export class ObjectDetector {
@@ -8,11 +8,11 @@ export class ObjectDetector {
     this.isActive = false;
     this.detectionInterval = null;
     this.lastDetections = [];
-    
+
     // Configurable parameters
     this.config = {
       minConfidence: 0.5,
-      pollRateMs: 1200 // run object detection every 1.2s to optimize CPU/GPU
+      pollRateMs: 1200, // run object detection every 1.2s to optimize CPU/GPU
     };
 
     // Tracking state
@@ -21,44 +21,55 @@ export class ObjectDetector {
       personCount: 0,
       phoneDetected: false,
       bookDetected: false,
-      isScanning: false
+      isScanning: false,
     };
   }
 
   async init() {
     try {
-      if (!window.cocoSsd) {
-        throw new Error("COCO-SSD library is not loaded from CDN.");
-      }
-      
+      const tf = await import('@tensorflow/tfjs');
+      await tf.ready();
+      const cocoSsd = await import('@tensorflow-models/coco-ssd');
+
       // Load COCO-SSD with lightweight Mobilenet v2 backend for browser speed
-      this.model = await window.cocoSsd.load({
-        base: "lite_mobilenet_v2"
+      this.model = await cocoSsd.load({
+        base: 'lite_mobilenet_v2',
       });
       return true;
     } catch (error) {
-      console.error("Failed to load COCO-SSD model:", error);
+      console.error('Failed to load COCO-SSD model:', error);
       throw error;
     }
   }
 
   start(videoElement, onIncident) {
     if (!this.model) {
-      console.warn("Object detector model not initialized.");
+      console.warn('Object detector model not initialized.');
       return;
     }
 
+    this.stop();
     this.isActive = true;
     this.state.isScanning = true;
 
     this.detectionInterval = setInterval(async () => {
-      if (!this.isActive || videoElement.paused || videoElement.ended) return;
+      if (
+        !this.isActive ||
+        this.inferenceRunning ||
+        videoElement.readyState < 2 ||
+        videoElement.paused ||
+        videoElement.ended
+      )
+        return;
+      this.inferenceRunning = true;
 
       try {
         const predictions = await this.model.detect(videoElement);
-        this.processPredictions(predictions, onIncident);
+        if (this.isActive) this.processPredictions(predictions, onIncident);
       } catch (err) {
-        console.error("Error during object detection inference:", err);
+        console.error('Error during object detection inference:', err);
+      } finally {
+        this.inferenceRunning = false;
       }
     }, this.config.pollRateMs);
   }
@@ -72,27 +83,33 @@ export class ObjectDetector {
     }
   }
 
+  dispose() {
+    this.stop();
+    this.model?.dispose();
+    this.model = null;
+  }
+
   processPredictions(predictions, onIncident) {
     let persons = 0;
     const forbidden = [];
     let phoneFound = false;
     let bookFound = false;
 
-    predictions.forEach(prediction => {
+    predictions.forEach((prediction) => {
       // Filter by confidence threshold
       if (prediction.score < this.config.minConfidence) return;
 
       const objClass = prediction.class.toLowerCase();
 
-      if (objClass === "person") {
+      if (objClass === 'person') {
         persons++;
-      } else if (objClass === "cell phone" || objClass === "phone") {
+      } else if (objClass === 'cell phone' || objClass === 'phone') {
         phoneFound = true;
         forbidden.push(`Cell Phone (${Math.round(prediction.score * 100)}%)`);
-      } else if (objClass === "book") {
+      } else if (objClass === 'book') {
         bookFound = true;
         forbidden.push(`Book/Document (${Math.round(prediction.score * 100)}%)`);
-      } else if (objClass === "laptop") {
+      } else if (objClass === 'laptop') {
         // Laptops are technically allowed since the user is in an interview,
         // but if another second laptop screen is visible, it could be logged as info.
         // We will ignore primary laptop detection to avoid false positives.
@@ -107,17 +124,17 @@ export class ObjectDetector {
     // Trigger alerts based on results
     if (phoneFound) {
       onIncident(
-        "Forbidden Object Detected", 
-        "A mobile phone was detected in the candidate's camera frame.", 
-        "high"
+        'Forbidden Object Detected',
+        "A mobile phone was detected in the candidate's camera frame.",
+        'high',
       );
     }
 
     if (bookFound) {
       onIncident(
-        "Reference Material Detected", 
-        "A book or document was detected in the candidate's frame.", 
-        "medium"
+        'Reference Material Detected',
+        "A book or document was detected in the candidate's frame.",
+        'medium',
       );
     }
   }

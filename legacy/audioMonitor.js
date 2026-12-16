@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Dhappa Proctoring Suite - Audio Monitor (Web Audio API)
+   AegisProctor AI - Acoustic Energy & Audio Spectrum Monitor
    ========================================================================== */
 
 export class AudioMonitor {
@@ -13,7 +13,7 @@ export class AudioMonitor {
     // Configurable parameters
     this.config = {
       volumeThreshold: 18,    // Average amplitude deviation from silence (0-128 range)
-      sustainedNoiseMs: 2200 // Noise must persist for 2.2s to trigger cheat log (filters out keystrokes)
+      sustainedNoiseMs: 2200 // Noise must persist for 2.2s to trigger cheat log
     };
 
     // Tracking state
@@ -26,7 +26,6 @@ export class AudioMonitor {
 
   async init() {
     try {
-      // Request mic permission
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -35,7 +34,6 @@ export class AudioMonitor {
       const source = this.audioContext.createMediaStreamSource(this.stream);
       this.analyser = this.audioContext.createAnalyser();
       
-      // FFT size 128 is perfect for simple amplitude and wave rendering
       this.analyser.fftSize = 128;
       source.connect(this.analyser);
       
@@ -56,26 +54,44 @@ export class AudioMonitor {
     const ctx = canvas.getContext("2d");
     const bufferLength = this.analyser.frequencyBinCount;
     const dataArray = new Uint8Array(bufferLength);
+    const freqArray = new Uint8Array(bufferLength);
+    const spectrumBars = document.querySelectorAll("#audio-spectrum-bars .spectrum-bar");
 
     const drawWave = () => {
       if (!this.isActive) return;
 
       this.animationFrame = requestAnimationFrame(drawWave);
       
-      // Get time-domain data (waveform)
+      // Get time-domain data (waveform) and frequency data
       this.analyser.getByteTimeDomainData(dataArray);
+      this.analyser.getByteFrequencyData(freqArray);
 
       // 1. Calculate Average Amplitude (Volume)
       let sumOfSquares = 0;
       for (let i = 0; i < bufferLength; i++) {
-        // deviation from middle line (128)
         const val = dataArray[i] - 128;
         sumOfSquares += val * val;
       }
       
-      // Root Mean Square (RMS) volume calculation
       const rms = Math.sqrt(sumOfSquares / bufferLength);
-      this.state.currentVolume = Math.min(100, Math.round(rms * 2.5)); // Scale value for presentation
+      this.state.currentVolume = Math.min(100, Math.round(rms * 2.5));
+
+      // Update HTML FFT Spectrum Bars
+      if (spectrumBars && spectrumBars.length > 0) {
+        spectrumBars.forEach((bar, idx) => {
+          const sampleIdx = Math.floor((idx / spectrumBars.length) * (bufferLength / 2));
+          const val = freqArray[sampleIdx] || 0;
+          const barHeight = Math.max(3, Math.round((val / 255) * 26));
+          bar.style.height = `${barHeight}px`;
+          if (val > 180) {
+            bar.style.background = "var(--color-critical)";
+          } else if (val > 100) {
+            bar.style.background = "var(--color-warning)";
+          } else {
+            bar.style.background = "var(--primary)";
+          }
+        });
+      }
 
       // 2. Run sustained noise detection logic
       if (rms > this.config.volumeThreshold) {
@@ -89,22 +105,20 @@ export class AudioMonitor {
               "Sustained talking or loud background noise was detected.", 
               "medium"
             );
-            this.state.noiseFlagged = true; // Flag once, reset when noise subsides
+            this.state.noiseFlagged = true;
           }
         }
       } else {
-        // Noise went below threshold, reset timer and flags
         this.state.noiseStartTime = 0;
         this.state.noiseFlagged = false;
       }
 
       // 3. Render waveform visualization
-      ctx.fillStyle = "rgba(10, 15, 29, 0.5)"; // Match glass background
+      ctx.fillStyle = "rgba(10, 15, 29, 0.5)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       ctx.lineWidth = 2;
       
-      // Beautiful gradient color matching Indigo/Violet primary theme
       const gradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
       gradient.addColorStop(0, "#6366f1");
       gradient.addColorStop(0.5, "#a78bfa");

@@ -1,0 +1,10 @@
+.git
+node_modules
+env
+legacy
+server/data
+tests
+test-results
+playwright-report
+.env*
+*.pdf
